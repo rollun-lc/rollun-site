@@ -84,7 +84,7 @@ export const buildFooterContacts = (
 
 /** Legal links — the footer Legal column (desktop) and accordion (mobile). */
 export const LEGAL_LINKS: LegalLink[] = [
-  { label: 'Privacy Policy', href: '/privacy' },
+  { label: 'Privacy Policy', href: '/privacy-policy' },
   { label: 'Terms & Conditions', href: '/terms' },
 ]
 

@@ -1,0 +1,345 @@
+/*
+ * Legal pages (Handoff v4 "Privacy Policy" / "Terms and Conditions", `<style id="pp">`
+ * of both prototypes). One DOM for both compositions; the desktop and mobile
+ * prototype values are split by the site's 768px breakpoint. The sticky `<aside>`
+ * TOC is desktop-only, the `<details>` TOC mobile-only.
+ */
+@layer components {
+  .legal .container {
+    max-width: var(--spacing-container);
+    margin: 0 auto;
+    padding: 0 var(--spacing-gutter);
+  }
+
+  .legal .pp-hero {
+    background: var(--color-dark);
+    color: #fff;
+  }
+  .legal .pp-hero .eyebrow {
+    font-family: var(--font-display);
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--color-or);
+  }
+  .legal .pp-hero h1 {
+    color: #fff;
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+  .legal .pp-hero .pp-meta {
+    display: flex;
+    color: rgba(255, 255, 255, 0.7);
+  }
+  .legal .pp-body {
+    background: var(--color-paper);
+  }
+  .legal .pp-content {
+    color: var(--color-ink-soft);
+  }
+  .legal .pp-content p {
+    text-wrap: pretty;
+  }
+  .legal .pp-lead p {
+    color: var(--color-ink);
+  }
+  .legal .pp-lead p:last-child {
+    margin-bottom: 0;
+  }
+  .legal .pp-sec {
+    border-top: 1px solid var(--color-line);
+  }
+  .legal .pp-sec h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--color-ink);
+  }
+  .legal .pp-def strong {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+  .legal .pp-content a {
+    color: var(--color-or-deep);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .legal .pp-content a:hover {
+    color: var(--color-or);
+  }
+  .legal .pp-list {
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .legal .pp-list li {
+    position: relative;
+    padding-left: 22px;
+  }
+  .legal .pp-list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.68em;
+    width: 8px;
+    height: 2px;
+    background: var(--color-or);
+  }
+  .legal .pp-contact {
+    background: var(--color-dark);
+    color: #fff;
+    display: flex;
+  }
+  .legal .pp-contact h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    margin: 0 0 6px;
+    color: #fff;
+  }
+  .legal .pp-contact p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.75);
+  }
+  .legal .pp-content .pp-contact a.btn {
+    text-decoration: none;
+    color: #fff;
+  }
+
+  /* ─────────────────────────  DESKTOP (≥768px)  ───────────────────────── */
+  @media (min-width: 768px) {
+    .legal .pp-hero {
+      padding: 170px 0 64px;
+    }
+    .legal .pp-hero .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      margin-bottom: 16px;
+    }
+    .legal .pp-hero h1 {
+      font-size: clamp(36px, 4vw, 54px);
+      line-height: 1.1;
+      margin: 0 0 18px;
+    }
+    .legal .pp-hero .pp-meta {
+      flex-wrap: wrap;
+      gap: 10px 28px;
+      font-size: 14px;
+    }
+    .legal .pp-body {
+      padding: 72px 0 96px;
+    }
+    .legal .pp-grid {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 64px;
+      align-items: start;
+    }
+    .legal .pp-toc--mb {
+      display: none;
+    }
+    .legal .pp-toc--dk {
+      position: sticky;
+      top: 110px;
+    }
+    .legal .pp-toc--dk h4 {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--color-ink-mute);
+      margin: 0 0 14px;
+    }
+    .legal .pp-toc--dk ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      border-left: 1px solid var(--color-line);
+    }
+    .legal .pp-toc--dk a {
+      display: block;
+      padding: 7px 0 7px 16px;
+      margin-left: -1px;
+      border-left: 2px solid transparent;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--color-ink-soft);
+      text-decoration: none;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .legal .pp-toc--dk a:hover,
+    .legal .pp-toc--dk a.on {
+      color: var(--color-ink);
+      border-left-color: var(--color-or);
+    }
+    .legal .pp-content {
+      max-width: 760px;
+      font-size: 16px;
+      line-height: 1.7;
+    }
+    .legal .pp-content p {
+      margin: 0 0 16px;
+    }
+    .legal .pp-lead p {
+      font-size: 18px;
+      line-height: 1.65;
+    }
+    .legal .pp-sec {
+      padding-top: 36px;
+      margin-top: 36px;
+      scroll-margin-top: 100px;
+    }
+    .legal .pp-sec h2 {
+      font-size: 24px;
+      margin: 0 0 16px;
+    }
+    .legal .pp-contact {
+      margin-top: 48px;
+      padding: 28px 32px;
+      flex-wrap: wrap;
+      gap: 16px 40px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .legal .pp-contact h3 {
+      font-size: 18px;
+    }
+    .legal .pp-contact p {
+      font-size: 14.5px;
+      line-height: 1.6;
+    }
+  }
+
+  /* Prototype `@media (max-width:900px)`: TOC drops above the text. */
+  @media (min-width: 768px) and (max-width: 900px) {
+    .legal .pp-grid {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+    .legal .pp-toc--dk {
+      position: static;
+    }
+  }
+
+  /* ────────────────────  MOBILE (<768px, exact complement)  ──────────────────── */
+  @media not all and (min-width: 768px) {
+    .legal .container {
+      padding: 0;
+    }
+    .legal .pp-hero {
+      padding: 110px 20px 36px;
+    }
+    .legal .pp-hero .eyebrow {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      margin-bottom: 12px;
+    }
+    .legal .pp-hero h1 {
+      font-size: 32px;
+      line-height: 1.15;
+      margin: 0 0 14px;
+    }
+    .legal .pp-hero .pp-meta {
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+    }
+    .legal .pp-body {
+      padding: 32px 20px 56px;
+    }
+    .legal .pp-toc--dk {
+      display: none;
+    }
+    .legal .pp-toc--mb {
+      margin-bottom: 28px;
+      border: 1px solid var(--color-line);
+      background: #fff;
+    }
+    .legal .pp-toc--mb summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 48px;
+      padding: 0 16px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-ink);
+    }
+    .legal .pp-toc--mb summary::-webkit-details-marker {
+      display: none;
+    }
+    .legal .pp-toc--mb summary::after {
+      content: '+';
+      font-size: 20px;
+      color: var(--color-or);
+      letter-spacing: 0;
+    }
+    .legal .pp-toc--mb[open] summary::after {
+      content: '–';
+    }
+    .legal .pp-toc--mb ul {
+      list-style: none;
+      margin: 0;
+      padding: 4px 16px 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .legal .pp-content .pp-toc--mb a {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      font-size: 14px;
+      color: var(--color-ink-soft);
+      text-decoration: none;
+      border-top: 1px solid var(--color-line);
+    }
+    .legal .pp-content {
+      font-size: 15px;
+      line-height: 1.65;
+    }
+    .legal .pp-content p {
+      margin: 0 0 14px;
+    }
+    .legal .pp-content a {
+      word-break: break-word;
+    }
+    .legal .pp-lead p {
+      font-size: 16px;
+    }
+    .legal .pp-sec {
+      padding-top: 26px;
+      margin-top: 26px;
+      scroll-margin-top: 80px;
+    }
+    .legal .pp-sec h2 {
+      font-size: 20px;
+      margin: 0 0 12px;
+    }
+    .legal .pp-contact {
+      margin-top: 36px;
+      padding: 24px 20px;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .legal .pp-contact h3 {
+      font-size: 17px;
+    }
+    .legal .pp-contact p {
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .legal .pp-content .pp-contact a.btn {
+      justify-content: center;
+    }
+  }
+}
