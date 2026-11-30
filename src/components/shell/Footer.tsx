@@ -10,9 +10,9 @@
  *
  * The two compositions reproduce the Handoff footer VERBATIM (AD-13):
  *   desktop → Home.html (5 columns: blurb / Quick Links / Contacts / Locations / Legal)
- *   mobile  → Home Mobile.html (logo / intro / 3 accordions, NO Legal column)
- * The mobile omission of the Legal column and the blurb-column h4 is a faithful
- * difference between the two prototype files — it is reproduced, not reconciled.
+ *   mobile  → Home Mobile.html (logo / intro / 4 accordions incl. Legal — v4 added it)
+ * The mobile omission of the blurb-column h4 is a faithful difference between the
+ * two prototype files — it is reproduced, not reconciled.
  *
  * Content atoms come from the single-home modules: nav links from `NAV_ITEMS`
  * (nav-config), everything else from `site-contacts` (AD-14 seam to SiteSettings).
@@ -43,13 +43,33 @@ const titleCase = (s: string) =>
     .toLowerCase()
     .replace(/\b\w/g, (c) => c.toUpperCase())
 
-/** Quick Links `<ul>` — shared by both compositions (single nav source). */
+/**
+ * Quick Links `<ul>` — shared by both compositions (single nav source). A group
+ * item (SERVICES) is listed by its sub-pages ("Amazon FBA Prep"), as in the v4
+ * prototype footer, not by the group label.
+ */
 function QuickLinks() {
+  const links = NAV_ITEMS.flatMap((item) =>
+    item.children ?? [{ label: titleCase(item.label), href: item.href }],
+  )
   return (
     <ul>
-      {NAV_ITEMS.map((item) => (
-        <li key={item.href}>
-          <Link href={item.href}>{titleCase(item.label)}</Link>
+      {links.map((link) => (
+        <li key={link.href}>
+          <Link href={link.href}>{link.label}</Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Legal links `<ul>` — shared by both compositions. */
+function LegalLinks() {
+  return (
+    <ul>
+      {LEGAL_LINKS.map((link) => (
+        <li key={link.href}>
+          <Link href={link.href}>{link.label}</Link>
         </li>
       ))}
     </ul>
@@ -131,13 +151,7 @@ export default async function Footer() {
             </div>
             <div className="col">
               <h4>Legal</h4>
-              <ul>
-                {LEGAL_LINKS.map((link) => (
-                  <li key={link.label}>
-                    <a href={link.href}>{link.label}</a>
-                  </li>
-                ))}
-              </ul>
+              <LegalLinks />
             </div>
           </div>
           <div className="footer-bottom">{COPYRIGHT}</div>
@@ -145,8 +159,8 @@ export default async function Footer() {
       </footer>
 
       {/* ── Mobile composition (visible <768px via shell.css) ──
-          Faithful difference: NO Legal accordion, NO blurb-column h4 (mobile
-          prototype has only 3 accordions + intro paragraph). */}
+          Faithful difference: NO blurb-column h4 (mobile prototype has the
+          intro paragraph + 4 accordions instead). */}
       <footer className="site-footer site-footer--mb">
         <Link className="logo" href="/">
           {/* eslint-disable-next-line @next/next/no-img-element -- fixed-height self-hosted logo (AD-13 pixel fidelity); next/image adds no value at this size */}
@@ -161,6 +175,9 @@ export default async function Footer() {
         </FooterAccordion>
         <FooterAccordion title="Locations">
           <Locations addresses={addresses} />
+        </FooterAccordion>
+        <FooterAccordion title="Legal">
+          <LegalLinks />
         </FooterAccordion>
         <div className="footer-bottom">{COPYRIGHT}</div>
       </footer>

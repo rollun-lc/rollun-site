@@ -82,10 +82,10 @@ export const buildFooterContacts = (
   ],
 })
 
-/** Legal links (placeholder hrefs in Phase 1). */
+/** Legal links — the footer Legal column (desktop) and accordion (mobile). */
 export const LEGAL_LINKS: LegalLink[] = [
-  { label: 'Privacy Policy', href: '#' },
-  { label: 'Terms & Conditions', href: '#' },
+  { label: 'Privacy Policy', href: '/privacy' },
+  { label: 'Terms & Conditions', href: '/terms' },
 ]
 
 /** Copyright line shown in `.footer-bottom`. */

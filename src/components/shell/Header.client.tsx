@@ -19,7 +19,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
-import { NAV_ITEMS } from './nav-config'
+import { NAV_ITEMS, type NavItem } from './nav-config'
 
 export default function Header() {
   const pathname = usePathname()
@@ -127,6 +127,8 @@ export default function Header() {
   // nav item stays active on nested routes (e.g. /catalog/tires → CATALOG).
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`)
+  // A group item (SERVICES) is active on any page under its prefix.
+  const isItemActive = (item: NavItem) => isActive(item.activePrefix ?? item.href)
 
   return (
     <>
@@ -143,7 +145,48 @@ export default function Header() {
           </Link>
           <nav className="nav">
             {NAV_ITEMS.map((item) => {
-              const active = isActive(item.href)
+              const active = isItemActive(item)
+              // Group item (v4 SERVICES): the label links to the first sub-page and
+              // reveals a dropdown on hover / keyboard focus (pure CSS, .nav-dd).
+              if (item.children) {
+                return (
+                  <div className="nav-dd" key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-haspopup="true"
+                      className={active ? 'active' : undefined}
+                    >
+                      {item.label}
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.6}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </Link>
+                    <div className="nav-dd-menu">
+                      {item.children.map((child) => {
+                        const childActive = isActive(child.href)
+                        return (
+                          <Link
+                            key={child.href}
+                            href={child.href}
+                            className={childActive ? 'active' : undefined}
+                            aria-current={childActive ? 'page' : undefined}
+                          >
+                            {child.label}
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              }
               return (
                 <Link
                   key={item.href}
@@ -210,7 +253,39 @@ export default function Header() {
         </div>
         <nav>
           {NAV_ITEMS.map((item) => {
-            const active = isActive(item.href)
+            // Group item: a non-link label with its sub-pages indented below.
+            if (item.children) {
+              return (
+                <div className="nav-group" key={item.href}>
+                  <span className="nav-group-label">{item.label}</span>
+                  {item.children.map((child) => {
+                    const childActive = isActive(child.href)
+                    return (
+                      <Link
+                        key={child.href}
+                        href={child.href}
+                        onClick={() => setMenuOpen(false)}
+                        className={childActive ? 'sub active' : 'sub'}
+                        aria-current={childActive ? 'page' : undefined}
+                      >
+                        {child.label}
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2.4}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M9 18l6-6-6-6" />
+                        </svg>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )
+            }
+            const active = isItemActive(item)
             return (
               <Link
                 key={item.href}
