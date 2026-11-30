@@ -18,13 +18,14 @@
 // product-derived and owned by 5.2, so 5.1 renders only the mount points.
 import Link from 'next/link'
 
-import type { CatalogContent, CatalogLine, CatalogSubcat } from '@/content/catalog'
+import type { CatalogContent, CatalogLine, CatalogSubcat, CatalogSubcatKey } from '@/content/catalog'
 import type { Product, ProductCategory } from '@/content/products'
 import { buildOffers } from '@/lib/offers'
 
 import CatalogCardSlider from './CatalogCardSlider.client'
 import CatalogLineReveal from './CatalogLineReveal.client'
 import CatalogLineSwitcher from './CatalogLineSwitcher.client'
+import CatalogSubcatFilter from './CatalogSubcatFilter.client'
 import ProductCard from './ProductCard'
 import ProductQuickView from './ProductQuickView.client'
 import type { ProductDetail } from './ProductQuickView.client'
@@ -48,11 +49,43 @@ function BackIcon() {
   )
 }
 
-/** One decorative subcategory tile. `variant` picks the dk/mb alt + name. NO
- *  click handler anywhere — these tiles are purely decorative. */
+/**
+ * Subcategory filter key of a product card (Handoff v4 mapping). Automotive shows
+ * one representative per product category — the electrical representative (a carb
+ * rebuild kit) belongs to Parts, as in the prototype. Health splits braces/supports
+ * (Orthopedic) from the multivitamins (Supplements); the prototype keyed that on the
+ * card index, here it keys on the name so a CMS reorder cannot mislabel a card.
+ */
+const AUTO_SUB: Record<Exclude<ProductCategory, 'health'>, CatalogSubcatKey> = {
+  tires: 'tires',
+  oils: 'oils',
+  elec: 'parts',
+}
+function productSub(product: Product, cat: ProductCategory): CatalogSubcatKey {
+  if (cat !== 'health') return AUTO_SUB[cat]
+  return /brace|support/i.test(product.name) ? 'orthopedic' : 'supplements'
+}
+
+/** A product card paired with its subcategory filter key. */
+type TaggedProduct = { product: Product; sub: CatalogSubcatKey }
+
+/** "Categories" label + the "Show all" reset button (visible only while filtered). */
+function SubcatLabel({ label, className }: { label: string; className: string }) {
+  return (
+    <div className={className}>
+      <span>{label}</span>
+      <button type="button" className="subcat-all">
+        Show all
+      </button>
+    </div>
+  )
+}
+
+/** One subcategory tile — a toggle button that filters the line's product cards
+ *  (wired by the `CatalogSubcatFilter` island). `variant` picks the dk/mb alt + name. */
 function SubcatTile({ subcat, variant }: { subcat: CatalogSubcat; variant: 'dk' | 'mb' }) {
   return (
-    <div className="subcat">
+    <div className="subcat" role="button" tabIndex={0} aria-pressed="false" data-sub={subcat.key}>
       <div className="subcat-img">
         {/* eslint-disable-next-line @next/next/no-img-element -- fixed 4/3-ratio category thumbnail (AD pixel fidelity); next/image adds no value here */}
         <img src={subcat.img} alt={subcat.alt[variant]} loading="lazy" />
@@ -77,7 +110,7 @@ function DesktopLineCol({
   subcatFour: boolean
   productGridClass: string
   dataCat: string
-  products: Product[]
+  products: TaggedProduct[]
 }) {
   return (
     <div className={`line-col ${side}`}>
@@ -86,7 +119,7 @@ function DesktopLineCol({
         <h2 className="section-title">{line.title}</h2>
         <p>{line.intro.dk}</p>
       </div>
-      <div className="subcat-label">{line.subcatLabel}</div>
+      <SubcatLabel label={line.subcatLabel} className="subcat-label" />
       <div className={subcatFour ? 'subcat-grid four' : 'subcat-grid'}>
         {line.subcats.map((s) => (
           <SubcatTile key={s.img} subcat={s} variant="dk" />
@@ -98,8 +131,8 @@ function DesktopLineCol({
       </div>
       {/* Story 5.2 — server-rendered product cards (slider enhanced by the island). */}
       <div className={`product-grid ${productGridClass}`} data-cat={dataCat}>
-        {products.map((p) => (
-          <ProductCard key={`${p.brand} ${p.name}`} product={p} variant="dk" offers={buildOffers(p, side)} />
+        {products.map(({ product: p, sub }) => (
+          <ProductCard key={`${p.brand} ${p.name}`} product={p} variant="dk" offers={buildOffers(p, side)} sub={sub} />
         ))}
       </div>
       <div className="line-cta">
@@ -140,7 +173,7 @@ function MobileLine({
   id: string
   /** `data-cat` on the single revealed shelf. */
   shelfCat: string
-  shelfProducts: Product[]
+  shelfProducts: TaggedProduct[]
 }) {
   return (
     <section className={`catalog-mb line ${variant}`} id={id}>
@@ -149,7 +182,7 @@ function MobileLine({
         <h2 className="section-title">{line.title}</h2>
         <p>{line.intro.mb}</p>
       </div>
-      <div className="subcat-label wrap">{line.subcatLabel}</div>
+      <SubcatLabel label={line.subcatLabel} className="subcat-label wrap" />
       <div className="hscroll">
         {line.subcats.map((s) => (
           <SubcatTile key={s.img} subcat={s} variant="mb" />
@@ -167,8 +200,8 @@ function MobileLine({
         <RevealChevron />
       </button>
       <div className="product-shelf reveal-target" id={`reveal-${id}`} data-cat={shelfCat} hidden>
-        {shelfProducts.map((p) => (
-          <ProductCard key={`${p.brand} ${p.name}`} product={p} variant="mb" offers={buildOffers(p, variant)} />
+        {shelfProducts.map(({ product: p, sub }) => (
+          <ProductCard key={`${p.brand} ${p.name}`} product={p} variant="mb" offers={buildOffers(p, variant)} sub={sub} />
         ))}
       </div>
       <div className="line-cta">
@@ -194,7 +227,12 @@ export default function ProductLines({
   // prototype mapping: tires[0] / oils[0] / elec[0]) — parallel to Health's 3.
   // `.filter(Boolean)` mirrors the prototype's `if (PRODUCTS[c] && PRODUCTS[c][0])`
   // guard: an empty category is skipped rather than crashing the RSC render.
-  const autoRepresentatives = [products.tires[0], products.oils[0], products.elec[0]].filter(Boolean)
+  const autoCats = ['tires', 'oils', 'elec'] as const
+  const autoRepresentatives: TaggedProduct[] = autoCats.flatMap((cat) => {
+    const p = products[cat][0]
+    return p ? [{ product: p, sub: productSub(p, cat) }] : []
+  })
+  const healthProducts: TaggedProduct[] = products.health.map((p) => ({ product: p, sub: productSub(p, 'health') }))
 
   // Story 5.4 — build the quick-view payload for ALL products (12 unique), deriving
   // offers SERVER-side per line (AD-9 — `buildOffers` is a server-only module; the
@@ -235,7 +273,7 @@ export default function ProductLines({
           </div>
           <div className="split-grid">
             {/* HEALTH (left) */}
-            <DesktopLineCol line={lines.health} side="health" subcatFour productGridClass="health-products" dataCat="health" products={products.health} />
+            <DesktopLineCol line={lines.health} side="health" subcatFour productGridClass="health-products" dataCat="health" products={healthProducts} />
             {/* AUTOMOTIVE (right) */}
             <DesktopLineCol line={lines.auto} side="auto" subcatFour={false} productGridClass="cat-grid" dataCat="auto-all" products={autoRepresentatives} />
           </div>
@@ -248,13 +286,16 @@ export default function ProductLines({
              shelf is collapsed behind a reveal button (design v3). Automotive
              shows the same 3 representatives as the desktop `auto-all` grid. ── */}
       <MobileLine line={lines.auto} variant="auto" id="automotive" shelfCat="auto-all" shelfProducts={autoRepresentatives} />
-      <MobileLine line={lines.health} variant="health" id="health" shelfCat="health" shelfProducts={products.health} />
+      <MobileLine line={lines.health} variant="health" id="health" shelfCat="health" shelfProducts={healthProducts} />
 
       {/* Leaf 'use client' island — enhances every card's slider. Renders null. */}
       <CatalogCardSlider />
 
       {/* Leaf 'use client' island — the mobile reveal accordion. Renders null. */}
       <CatalogLineReveal />
+
+      {/* Leaf 'use client' island — subcategory tiles filter the cards (v4). Renders null. */}
+      <CatalogSubcatFilter />
 
       {/* Story 5.4 — leaf 'use client' island: enhances every card's click/Enter/Space to
           open the quick-view. Renders BOTH modal compositions (AD-3), driven by one state. */}

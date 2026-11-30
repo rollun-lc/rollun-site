@@ -40,7 +40,22 @@ export type CatalogSegment = { text: string; accent?: boolean }
 /** A decorative subcategory tile (NO click handler anywhere — AD). `alt`/`name`
  *  are `{ dk, mb }` because the two prototypes label several tiles differently
  *  (desktop "Electrical Components" vs mobile "Electrical", longer alts, …). */
-export type CatalogSubcat = { img: string; alt: CatalogVariant; name: CatalogVariant }
+/**
+ * Filter key of a subcategory tile (Handoff v4): clicking the tile shows only the
+ * product cards whose `data-sub` equals this key — see `CatalogSubcatFilter`.
+ */
+export type CatalogSubcatKey =
+  | 'tires'
+  | 'parts'
+  | 'oils'
+  | 'electrical'
+  | 'batteries'
+  | 'orthopedic'
+  | 'supplements'
+  | 'energy'
+  | 'pain'
+
+export type CatalogSubcat = { key: CatalogSubcatKey; img: string; alt: CatalogVariant; name: CatalogVariant }
 
 /** One of the two "Two entrances" cards → the `#automotive` / `#health` anchor. */
 export type CatalogEntrance = {
@@ -54,8 +69,8 @@ export type CatalogEntrance = {
 }
 
 /** One product line (Automotive / Health): the split-column on desktop, the
- *  stacked `.line` section on mobile. `subcats` are decorative; the product
- *  containers they precede render EMPTY (Stories 5.2/5.3 fill them). */
+ *  stacked `.line` section on mobile. `subcats` are the clickable filter tiles
+ *  (Handoff v4) that narrow the product cards below them by `CatalogSubcatKey`. */
 export type CatalogLine = {
   eyebrow: string
   title: string
@@ -214,19 +229,21 @@ export const buildCatalogContent = (
       },
       subcatLabel: 'Categories',
       subcats: [
-        { img: '/cat-tires.webp', alt: { dk: 'Tires', mb: 'Tires' }, name: { dk: 'Tires', mb: 'Tires' } },
-        { img: '/cat-parts.webp', alt: { dk: 'Parts', mb: 'Parts' }, name: { dk: 'Parts', mb: 'Parts' } },
+        { key: 'tires', img: '/cat-tires.webp', alt: { dk: 'Tires', mb: 'Tires' }, name: { dk: 'Tires', mb: 'Tires' } },
+        { key: 'parts', img: '/cat-parts.webp', alt: { dk: 'Parts', mb: 'Parts' }, name: { dk: 'Parts', mb: 'Parts' } },
         {
+          key: 'oils',
           img: '/cat-oils.webp',
           alt: { dk: 'Oils and fluids', mb: 'Oils and fluids' },
           name: { dk: 'Oils & Fluids', mb: 'Oils & Fluids' },
         },
         {
+          key: 'electrical',
           img: '/cat-electrical.webp',
           alt: { dk: 'Electrical components', mb: 'Electrical components' },
           name: { dk: 'Electrical Components', mb: 'Electrical' },
         },
-        { img: '/cat-batteries.webp', alt: { dk: 'Batteries', mb: 'Batteries' }, name: { dk: 'Batteries', mb: 'Batteries' } },
+        { key: 'batteries', img: '/cat-batteries.webp', alt: { dk: 'Batteries', mb: 'Batteries' }, name: { dk: 'Batteries', mb: 'Batteries' } },
       ],
       listingHead: {
         title: { dk: 'Product examples', mb: 'Product examples' },
@@ -250,21 +267,25 @@ export const buildCatalogContent = (
       subcatLabel: 'Categories',
       subcats: [
         {
+          key: 'orthopedic',
           img: '/health-orthopedic.webp',
           alt: { dk: 'Orthopedic braces and supports', mb: 'Orthopedic' },
           name: { dk: 'Orthopedic Braces & Supports', mb: 'Orthopedic Braces & Supports' },
         },
         {
+          key: 'supplements',
           img: '/health-supplements.webp',
           alt: { dk: 'Dietary and sport supplements', mb: 'Supplements' },
           name: { dk: 'Dietary & Sport Supplements', mb: 'Dietary & Sport Supplements' },
         },
         {
+          key: 'energy',
           img: '/health-energy.webp',
           alt: { dk: 'Energy and focus supplements', mb: 'Energy' },
           name: { dk: 'Energy & Focus Supplements', mb: 'Energy & Focus Supplements' },
         },
         {
+          key: 'pain',
           img: '/health-painrelief.webp',
           alt: { dk: 'Pain relief and recovery rubs', mb: 'Pain relief' },
           name: { dk: 'Pain Relief & Recovery Rubs', mb: 'Pain Relief & Recovery Rubs' },

@@ -2600,3 +2600,83 @@
   /* Policy: everything animates — no `prefers-reduced-motion` freeze. The brand
      marquees and the spotlight transition always run. */
 }
+
+/* ─────────────  Subcategory filter (Handoff v4, CatalogSubcatFilter)  ─────────────
+   The subcategory tiles toggle a filter over the line's product cards. Shared by
+   both compositions; selectors carry the `.catalog-dk` / `.catalog-mb` scope so
+   they outrank the base tile rules above (incl. `.catalog-dk .subcat:hover`). */
+@layer components {
+  .catalog-dk .subcat[data-sub],
+  .catalog-mb .subcat[data-sub] {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .catalog-dk .subcat[data-sub]:focus-visible,
+  .catalog-mb .subcat[data-sub]:focus-visible {
+    outline: 2px solid var(--color-or);
+    outline-offset: 2px;
+  }
+  .catalog-dk .subcat.on,
+  .catalog-dk .subcat.on:hover,
+  .catalog-mb .subcat.on {
+    box-shadow: inset 0 0 0 2px var(--color-or), 0 24px 46px -28px rgba(0, 0, 0, 0.45);
+  }
+  .catalog-dk .subcat.on .subcat-name,
+  .catalog-mb .subcat.on .subcat-name {
+    color: var(--color-or);
+  }
+
+  /* "Categories" label + the "Show all" reset (visible only while filtered). */
+  .catalog-dk .subcat-label,
+  .catalog-mb .subcat-label {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .catalog-dk .subcat-all,
+  .catalog-mb .subcat-all {
+    display: none;
+    font: inherit;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-or);
+    background: none;
+    border: 0;
+    border-bottom: 1px solid currentColor;
+    padding: 2px 0;
+    cursor: pointer;
+  }
+  .catalog-dk .subcat-label.filtered .subcat-all,
+  .catalog-mb .subcat-label.filtered .subcat-all {
+    display: inline-block;
+  }
+
+  /* Placeholder when a subcategory has no example cards yet. */
+  .catalog-dk .cat-empty,
+  .catalog-mb .cat-empty {
+    grid-column: 1 / -1;
+    flex: 1 0 100%;
+    background: #fff;
+    padding: 28px 24px;
+    text-align: center;
+    color: var(--color-ink-soft);
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+  .catalog-dk .cat-empty strong,
+  .catalog-mb .cat-empty strong {
+    display: block;
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 16px;
+    margin-bottom: 6px;
+  }
+  .catalog-dk .cat-empty a,
+  .catalog-mb .cat-empty a {
+    color: var(--color-or-deep);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}

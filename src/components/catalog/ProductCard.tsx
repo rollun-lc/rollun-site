@@ -61,10 +61,21 @@ function ImgIco() {
   )
 }
 
-export default function ProductCard({ product, variant, offers }: { product: Product; variant: 'dk' | 'mb'; offers: Offer[] }) {
+export default function ProductCard({
+  product,
+  variant,
+  offers,
+  sub,
+}: {
+  product: Product
+  variant: 'dk' | 'mb'
+  offers: Offer[]
+  /** Subcategory filter key (`data-sub`) matched by the v4 subcategory tiles. */
+  sub?: string
+}) {
   const { brand, domain, name, imgs, specs, photos, logo, contact } = product
   return (
-    <div className="product-card" role="button" tabIndex={0} aria-label={`${brand} ${name}`} data-pd-key={`${brand} ${name}`}>
+    <div className="product-card" role="button" tabIndex={0} aria-label={`${brand} ${name}`} data-pd-key={`${brand} ${name}`} data-sub={sub}>
       <div className="pc-media">
         <div className="pc-track">
           {imgs.map((_, idx) => (
