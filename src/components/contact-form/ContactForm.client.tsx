@@ -33,7 +33,7 @@
  * the behaviour is byte-identical to Story 2.3 (the effect returns early). The
  * two-column info panel and the modal chrome live in sibling wrappers, not here.
  */
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import {
   contactFormContent,
@@ -60,16 +60,28 @@ type ContactFormProps = {
    * Absent → the form behaves exactly as Story 2.3.
    */
   deepLink?: { topic?: string }
+  /**
+   * Values the form carries without rendering a control for them — e.g. the
+   * FBA Prep quote form pins `topic` to "FBA Prep" (the prototype's hidden
+   * input). Merged over the empty initial values and kept on post-success reset.
+   */
+  presetValues?: Partial<ContactFormValues>
+  /** Optional node rendered under the submit button (e.g. a Privacy Policy note). */
+  footer?: ReactNode
 }
 
 /** All fields start empty — keeps the controlled inputs in sync with the values. */
-function makeInitialValues(fields: ContactField[]): ContactFormValues {
+function makeInitialValues(
+  fields: ContactField[],
+  preset?: Partial<ContactFormValues>,
+): ContactFormValues {
   const values = {} as ContactFormValues
   for (const field of fields) values[field.name] = ''
   // Honeypot is NOT in `content.fields` (never rendered by the grid / validated),
   // so seed it explicitly to keep its controlled input in sync (Story 2.3).
   values.honeypot = ''
-  return values
+  // Preset values (no rendered control) ride along to the send path unchanged.
+  return { ...values, ...preset }
 }
 
 /**
@@ -103,8 +115,12 @@ export default function ContactForm({
   action = submitContactForm,
   onSuccess,
   deepLink,
+  presetValues,
+  footer,
 }: ContactFormProps) {
-  const [values, setValues] = useState<ContactFormValues>(() => makeInitialValues(content.fields))
+  const [values, setValues] = useState<ContactFormValues>(() =>
+    makeInitialValues(content.fields, presetValues),
+  )
   const [errors, setErrors] = useState<Record<string, string>>({})
   // Submit state machine (Story 2.2): idle → submitting → success | error.
   const [status, setStatus] = useState<SubmitStatus>('idle')
@@ -236,7 +252,7 @@ export default function ContactForm({
         // the form empties and returns to idle (and onSuccess fires — 2.4 seam).
         setStatus('success')
         resetTimer.current = setTimeout(() => {
-          setValues(makeInitialValues(content.fields))
+          setValues(makeInitialValues(content.fields, presetValues))
           setErrors({})
           setStatus('idle')
           onSuccess?.()
@@ -301,6 +317,7 @@ export default function ContactForm({
                 ) : field.control === 'textarea' ? (
                   <textarea
                     {...shared}
+                    placeholder={field.placeholder}
                     ref={(el) => {
                       fieldRefs.current[field.name] = el
                     }}
@@ -310,6 +327,7 @@ export default function ContactForm({
                     {...shared}
                     type={field.type}
                     autoComplete={field.autoComplete}
+                    placeholder={field.placeholder}
                     ref={(el) => {
                       fieldRefs.current[field.name] = el
                     }}
@@ -366,6 +384,7 @@ export default function ContactForm({
       >
         {status === 'success' ? content.successLabel : content.submitLabel}
       </button>
+      {footer}
     </form>
   )
 }

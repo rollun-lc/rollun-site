@@ -48,6 +48,8 @@ export type ContactField = {
   required: boolean
   /** When true the field spans the full row width (`.cf-field.full`). */
   full?: boolean
+  /** Optional placeholder hint (the FBA Prep quote form's message field). */
+  placeholder?: string
 }
 
 /** An `<option>` in the fixed Question Topic select. */
@@ -114,6 +116,7 @@ export const contactFormContent: ContactFormContent = {
     { label: 'Wholesale & distribution', value: 'Wholesale & distribution' },
     { label: 'Partnership', value: 'Partnership' },
     { label: 'Marketplace operations', value: 'Marketplace operations' },
+    { label: 'FBA Prep', value: 'FBA Prep' },
     { label: 'Returns & support', value: 'Returns & support' },
     { label: 'Other', value: 'Other' },
   ],
