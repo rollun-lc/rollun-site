@@ -100,8 +100,12 @@ export type ContactFormContent = {
  * part of the lead: the Server Action checks it and never forwards it to the CRM.
  */
 export type ContactFormMeta = {
-  /** `Date.now()` when the form was shown; a submit within 3 s is a bot. */
-  startedAt: number
+  /**
+   * Single-use token the server signed when the form was shown
+   * (`getContactFormToken`). It carries the time, so "submitted within 3 s"
+   * cannot be faked in the browser.
+   */
+  formToken: string
   /** Cloudflare Turnstile token ("" when the widget is not configured). */
   turnstileToken: string
 }

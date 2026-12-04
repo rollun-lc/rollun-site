@@ -43,7 +43,7 @@ import {
   type ContactFormResult,
   type ContactFormValues,
 } from '@/content/contact-form'
-import { submitContactForm } from './submit'
+import { getContactFormToken, submitContactForm } from './submit'
 import Turnstile from './Turnstile.client'
 import { validateContactForm } from './validate'
 
@@ -148,16 +148,27 @@ export default function ContactForm({
   // `submitting` status (and the disabled button) commit on the next render, so
   // two rapid clicks can't both read a stale `idle` status and fire two POSTs.
   const inFlight = useRef(false)
-  // Anti-bot data for the server (iO6qV4k3): when the form was shown, and the
-  // current Turnstile token. Bumping `turnstileReset` asks the widget for a new
-  // token — each one is single-use.
-  const startedAt = useRef(0)
+  // Anti-bot data for the server (iO6qV4k3): the signed single-use form token
+  // and the current Turnstile token. Both are spent by a submit attempt, so a
+  // fresh pair is taken after each one (bumping `turnstileReset` asks the widget).
+  const formToken = useRef('')
   const [turnstileToken, setTurnstileToken] = useState('')
   const [turnstileReset, setTurnstileReset] = useState(0)
 
+  /** Ask the server for a new form token; "" when it refuses or is unreachable. */
+  function refreshFormToken() {
+    getContactFormToken()
+      .then((token) => {
+        formToken.current = token
+      })
+      .catch(() => {
+        formToken.current = ''
+      })
+  }
+
   useEffect(() => {
-    // Set after mount, not during render: Date.now() in render is impure.
-    startedAt.current = Date.now()
+    // The token is taken when the form is shown: its time is the fill start.
+    refreshFormToken()
     return () => {
       if (resetTimer.current) clearTimeout(resetTimer.current)
     }
@@ -256,10 +267,11 @@ export default function ContactForm({
       return
     }
 
-    // Turnstile is configured but has no token yet (still checking, or the
-    // challenge is waiting for the user) — ask to finish it instead of sending a
-    // submit the server would refuse.
-    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+    // No form token (the request for it failed), or Turnstile is configured but
+    // has no token yet — ask to try again instead of sending a submit the
+    // server would refuse.
+    if (!formToken.current || (TURNSTILE_SITE_KEY && !turnstileToken)) {
+      if (!formToken.current) refreshFormToken()
       setStatus('error')
       setSubmitError(content.errorMessages.verification)
       return
@@ -269,9 +281,10 @@ export default function ContactForm({
     inFlight.current = true
     setStatus('submitting')
     setSubmitError('')
-    const meta: ContactFormMeta = { startedAt: startedAt.current, turnstileToken }
-    // The token is spent by this attempt whatever the result: drop it and ask
-    // the widget for a new one.
+    const meta: ContactFormMeta = { formToken: formToken.current, turnstileToken }
+    // Both tokens are spent by this attempt whatever the result: take new ones.
+    formToken.current = ''
+    refreshFormToken()
     setTurnstileToken('')
     setTurnstileReset((n) => n + 1)
     try {
@@ -285,8 +298,6 @@ export default function ContactForm({
           setValues(makeInitialValues(content.fields, presetValues))
           setErrors({})
           setStatus('idle')
-          // A next message from the same visitor is timed from now.
-          startedAt.current = Date.now()
           onSuccess?.()
         }, 1600)
       } else {
