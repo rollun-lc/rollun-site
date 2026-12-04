@@ -188,10 +188,10 @@ export const fbaQuoteFormContent: ContactFormContent = {
   heading: 'Request a quote',
   submitLabel: 'Request a quote',
   fields: [
-    { label: 'Your Name', name: 'name', id: 'cf-name', control: 'input', type: 'text', autoComplete: 'name', required: true },
-    { label: 'Your Email', name: 'email', id: 'cf-email', control: 'input', type: 'email', autoComplete: 'email', required: true },
-    { label: 'Phone Number (Optional)', name: 'phone', id: 'cf-phone', control: 'input', type: 'tel', autoComplete: 'tel', required: false },
-    { label: 'Company (Optional)', name: 'company', id: 'cf-company', control: 'input', type: 'text', autoComplete: 'organization', required: false },
+    { label: 'Your Name', name: 'name', id: 'cf-name', control: 'input', type: 'text', autoComplete: 'name', required: true, maxLength: 255 },
+    { label: 'Your Email', name: 'email', id: 'cf-email', control: 'input', type: 'email', autoComplete: 'email', required: true, maxLength: 255 },
+    { label: 'Phone Number (Optional)', name: 'phone', id: 'cf-phone', control: 'input', type: 'tel', autoComplete: 'tel', required: false, maxLength: 50 },
+    { label: 'Company (Optional)', name: 'company', id: 'cf-company', control: 'input', type: 'text', autoComplete: 'organization', required: false, maxLength: 255 },
     {
       label: 'Your Message',
       name: 'message',
@@ -199,6 +199,7 @@ export const fbaQuoteFormContent: ContactFormContent = {
       control: 'textarea',
       required: true,
       full: true,
+      maxLength: 5000,
       placeholder: 'Product type, estimated units, and prep needed',
     },
   ],

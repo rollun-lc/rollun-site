@@ -163,6 +163,13 @@
     overflow: hidden;
   }
 
+  /* Cloudflare Turnstile (iO6qV4k3) — invisible for most visitors
+     (interaction-only); when a challenge shows, it gets the form's width and a
+     gap above the submit button. Empty → takes no space. */
+  .cf-turnstile:not(:empty) {
+    margin-bottom: 16px;
+  }
+
   /*
    * Two-column layouts, info panel, modal + deep-link pulse (`.cf-*` / `.contact-*`
    * classes, Story 2.4) — ported pixel-for-pixel from the prototype (Home.html:627-763

@@ -39,11 +39,19 @@ import {
   contactFormContent,
   type ContactField,
   type ContactFormContent,
+  type ContactFormMeta,
   type ContactFormResult,
   type ContactFormValues,
 } from '@/content/contact-form'
 import { submitContactForm } from './submit'
+import Turnstile from './Turnstile.client'
 import { validateContactForm } from './validate'
+
+/**
+ * Public Turnstile site key, inlined at build time. Empty → no widget and the
+ * server skips the check (until the keys are configured, iO6qV4k3).
+ */
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ''
 
 type SubmitStatus = 'idle' | 'submitting' | 'success' | 'error'
 
@@ -51,7 +59,7 @@ type ContactFormProps = {
   /** Content contract (labels / topics / microcopy / error strings). */
   content?: ContactFormContent
   /** Send path — defaults to the real CRM Server Action; overridable for tests. */
-  action?: (values: ContactFormValues) => Promise<ContactFormResult>
+  action?: (values: ContactFormValues, meta: ContactFormMeta) => Promise<ContactFormResult>
   /** Fires after a successful submit resets the form (Story 2.4 modal auto-close). */
   onSuccess?: () => void
   /**
@@ -140,8 +148,16 @@ export default function ContactForm({
   // `submitting` status (and the disabled button) commit on the next render, so
   // two rapid clicks can't both read a stale `idle` status and fire two POSTs.
   const inFlight = useRef(false)
+  // Anti-bot data for the server (iO6qV4k3): when the form was shown, and the
+  // current Turnstile token. Bumping `turnstileReset` asks the widget for a new
+  // token — each one is single-use.
+  const startedAt = useRef(0)
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileReset, setTurnstileReset] = useState(0)
 
   useEffect(() => {
+    // Set after mount, not during render: Date.now() in render is impure.
+    startedAt.current = Date.now()
     return () => {
       if (resetTimer.current) clearTimeout(resetTimer.current)
     }
@@ -240,12 +256,26 @@ export default function ContactForm({
       return
     }
 
+    // Turnstile is configured but has no token yet (still checking, or the
+    // challenge is waiting for the user) — ask to finish it instead of sending a
+    // submit the server would refuse.
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setStatus('error')
+      setSubmitError(content.errorMessages.verification)
+      return
+    }
+
     // Valid → transit to the CRM via the (default: Server Action) send path.
     inFlight.current = true
     setStatus('submitting')
     setSubmitError('')
+    const meta: ContactFormMeta = { startedAt: startedAt.current, turnstileToken }
+    // The token is spent by this attempt whatever the result: drop it and ask
+    // the widget for a new one.
+    setTurnstileToken('')
+    setTurnstileReset((n) => n + 1)
     try {
-      const result = await action(values)
+      const result = await action(values, meta)
 
       if (result.ok) {
         // Success mirrors the prototype: button → successLabel, then after 1600ms
@@ -255,6 +285,8 @@ export default function ContactForm({
           setValues(makeInitialValues(content.fields, presetValues))
           setErrors({})
           setStatus('idle')
+          // A next message from the same visitor is timed from now.
+          startedAt.current = Date.now()
           onSuccess?.()
         }, 1600)
       } else {
@@ -317,6 +349,7 @@ export default function ContactForm({
                 ) : field.control === 'textarea' ? (
                   <textarea
                     {...shared}
+                    maxLength={field.maxLength}
                     placeholder={field.placeholder}
                     ref={(el) => {
                       fieldRefs.current[field.name] = el
@@ -327,6 +360,7 @@ export default function ContactForm({
                     {...shared}
                     type={field.type}
                     autoComplete={field.autoComplete}
+                    maxLength={field.maxLength}
                     placeholder={field.placeholder}
                     ref={(el) => {
                       fieldRefs.current[field.name] = el
@@ -376,6 +410,10 @@ export default function ContactForm({
           data-lpignore="true"
         />
       </div>
+
+      {TURNSTILE_SITE_KEY ? (
+        <Turnstile siteKey={TURNSTILE_SITE_KEY} onToken={setTurnstileToken} resetKey={turnstileReset} />
+      ) : null}
 
       <button
         type="submit"

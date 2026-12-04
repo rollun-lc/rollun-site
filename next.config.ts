@@ -18,6 +18,27 @@ const nextConfig: NextConfig = {
     // (`/api/media/file/<filename>`), and nothing else.
     localPatterns: [{ pathname: '/api/media/**' }],
   },
+  // Security headers on every response (Trello iO6qV4k3). No Content-Security-Policy
+  // yet: Next and the Payload admin use inline scripts, and a wrong policy breaks
+  // the site silently — it needs its own check on a running build.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          // No framing by other sites (clickjacking); same-origin keeps the
+          // Payload admin live preview working.
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          // The browser must not guess a content type (an upload served as script).
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+          // HTTPS only for a year once seen (Caddy serves TLS for every site name).
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+        ],
+      },
+    ]
+  },
 }
 
 export default withPayload(nextConfig, { devBundleServerPackages: false })

@@ -2,79 +2,135 @@
 
 /**
  * submitContactForm — the single server-side handler that carries a valid lead
- * from the ContactForm island to the external Rollun CRM (Story 2.2, Epic 2
- * AD-8). It is a React 19 / Next 16 Server Action: the island `await`s it like a
- * plain async function, but the body runs ONLY on the server, so `CRM_API_URL`
- * (and any future CRM secret) stays in the server bundle and never reaches the
+ * from the ContactForm island to the Rollun CRM (Story 2.2, Epic 2 AD-8). It is a
+ * React 19 / Next 16 Server Action: the island `await`s it like a plain async
+ * function, but the body runs ONLY on the server, so `CRM_API_URL` and the
+ * service user in `CRM_API_AUTH` stay in the server bundle and never reach the
  * browser — no API route, no `NEXT_PUBLIC_` leak.
  *
- * The lead is transit-only (Never boundary): there is NO `Submissions`
- * collection, mailer or storage — the values are POSTed straight to the CRM and
- * forgotten. On every failure path we `console.error` a short diagnostic
- * (missing env / non-2xx status / thrown fetch) WITHOUT dumping the full request
- * body, so logs stay useful but don't spill lead PII.
+ * Where the lead goes (Trello iO6qV4k3): POST to rollun.net
+ * `/api/datastore/PartnerLeadsDataStore` as the `rollun-site` user (HTTP Basic),
+ * whose ACL role may only POST there; rollun.net passes it to the CRM, where it
+ * becomes a PartnerLead deal (program 106). The body uses the CRM column names.
  *
- * The server re-runs the SAME pure `validateContactForm` the island already ran
- * client-side (Epic constraint: client hint is duplicated server-side), so a
- * client bypass can't push a malformed lead through. This is also the seam where
- * Story 2.3 will drop its honeypot / anti-spam check — before the POST, on this
- * one path.
+ * The lead is transit-only: there is NO `Submissions` collection, mailer or
+ * storage on the site. On every failure path we `console.error` a short
+ * diagnostic WITHOUT dumping the request body, so logs don't spill lead PII.
+ *
+ * Anti-spam, in order: honeypot → field validation (same pure validator as the
+ * island) → fill time → rate limit per address → Cloudflare Turnstile (see
+ * `protection.ts`). A bot caught by the honeypot or the fill time gets the
+ * success result, so the trap is not revealed.
  *
  * The return shape is the fixed `ContactFormResult` contract — the ONE type all
- * three display modes of Story 2.4 consume. It is imported from the content
- * module (a `'use server'` file may only export async functions, so the type
- * cannot live here).
+ * display modes consume. It is imported from the content module (a `'use server'`
+ * file may only export async functions, so the type cannot live here).
  */
-import { contactFormContent, type ContactFormResult, type ContactFormValues } from '@/content/contact-form'
+import { headers } from 'next/headers'
+
+import {
+  contactFormContent,
+  type ContactFormMeta,
+  type ContactFormResult,
+  type ContactFormValues,
+} from '@/content/contact-form'
+import {
+  clientIp,
+  crmAuthorization,
+  isRateLimited,
+  toCrmLead,
+  verifyTurnstile,
+  wasFilledByHuman,
+} from './protection'
 import { validateContactForm } from './validate'
 
 /** Hard ceiling for the CRM round-trip — a hung endpoint must not wedge submit. */
 const CRM_TIMEOUT_MS = 10_000
 
-/** Fresh failure result each call — the fixed delivery-error microcopy (AD-14). */
-function failure(): ContactFormResult {
-  return { ok: false, message: contactFormContent.errorMessages.submit }
+/** Fresh failure result each call — the given microcopy or the delivery error (AD-14). */
+function failure(message: string = contactFormContent.errorMessages.submit): ContactFormResult {
+  return { ok: false, message }
 }
 
-export async function submitContactForm(values: ContactFormValues): Promise<ContactFormResult> {
-  // (0) Anti-spam honeypot (Story 2.3): the hidden field is invisible + untabbable to
-  // humans; only a bot fills it. A non-empty value → silently drop: return the
-  // success contract WITHOUT transiting to the CRM, so the trap isn't revealed
-  // (a distinct response would let bots detect and bypass it). Defensive nullish
-  // guard — this Server Action is publicly callable, the body may omit the key.
-  if ((values.honeypot ?? '').trim() !== '') {
+/** Page the form was sent from, e.g. `rollun.com/services/fba-prep` (≤ 255 chars). */
+function sourceOf(referer: string | null): string {
+  try {
+    const url = new URL(referer ?? '')
+    return `${url.host}${url.pathname}`.slice(0, 255)
+  } catch {
+    return 'rollun.com'
+  }
+}
+
+export async function submitContactForm(
+  values: ContactFormValues,
+  meta?: ContactFormMeta,
+): Promise<ContactFormResult> {
+  // (0) Honeypot (Story 2.3): only a bot fills the hidden field. Silently drop
+  // with the success result so the trap isn't revealed. This Server Action is
+  // publicly callable, so the body may omit any key — hence the nullish guards.
+  if ((values?.honeypot ?? '').trim() !== '') {
     console.warn('submitContactForm: submission rejected by honeypot (anti-spam)')
     return { ok: true }
   }
 
-  // (1) Duplicate the client validation server-side — a bypassed client can't
-  // push a malformed lead to the CRM. No POST if it doesn't pass.
+  // (1) Duplicate the client validation server-side (required, email, length,
+  // topic from the list) — a bypassed client can't push a malformed lead.
   const errors = validateContactForm(values)
   if (Object.keys(errors).length > 0) {
     console.error('submitContactForm: server-side validation rejected the lead')
     return failure()
   }
 
-  // (2) CRM endpoint from env only (never hardcoded, never NEXT_PUBLIC_). Missing
-  // config degrades safely — no POST, logged, error surfaced to the user.
+  // (2) Fill time: a script posts the moment the page loads. Silent drop, like
+  // the honeypot.
+  if (!wasFilledByHuman(meta?.startedAt)) {
+    console.warn('submitContactForm: submission rejected by fill time (anti-spam)')
+    return { ok: true }
+  }
+
+  const requestHeaders = await headers()
+  const ip = clientIp(requestHeaders.get('x-forwarded-for'), requestHeaders.get('x-real-ip'))
+
+  // (3) Rate limit per address — a wave from one address stops here, before it
+  // costs a Turnstile call or a CRM row.
+  if (isRateLimited(ip)) {
+    console.warn('submitContactForm: submission rejected by rate limit')
+    return failure(contactFormContent.errorMessages.rateLimited)
+  }
+
+  // (4) Cloudflare Turnstile, verified on the server.
+  const turnstile = await verifyTurnstile(meta?.turnstileToken ?? '', ip)
+  if (turnstile === 'failed') {
+    console.warn('submitContactForm: submission rejected by Turnstile')
+    return failure(contactFormContent.errorMessages.verification)
+  }
+  if (turnstile === 'not-configured') {
+    console.warn('submitContactForm: TURNSTILE_SECRET_KEY is not set, Turnstile check skipped')
+  }
+
+  // (5) Endpoint and service user from env only (never hardcoded, never
+  // NEXT_PUBLIC_). Missing config degrades safely — no POST, logged.
   const url = process.env.CRM_API_URL
-  if (!url) {
-    console.error('submitContactForm: CRM_API_URL is not configured')
+  const authorization = crmAuthorization()
+  if (!url || !authorization) {
+    console.error('submitContactForm: CRM_API_URL or CRM_API_AUTH is not configured')
     return failure()
   }
 
-  // (3) Transit the lead to the CRM under a hard timeout so a stalled endpoint
-  // aborts instead of hanging the submit forever. `res.ok` (2xx) is success; any
-  // non-2xx, a timeout abort, or a thrown fetch (DNS/network) is a logged
-  // delivery failure — the request body is never dumped to the logs.
-  // Honeypot must NEVER reach the CRM — strip it so the POST body stays the exact
-  // 6-field lead contract from Story 2.2 (`_honeypot` is intentionally discarded).
+  // (6) Send under a hard timeout. 2xx is success; a non-2xx, a timeout or a
+  // thrown fetch is a logged delivery failure — the body is never logged.
+  // Honeypot and meta never reach the CRM.
   const { honeypot: _honeypot, ...lead } = values
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(lead),
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: authorization,
+      },
+      body: JSON.stringify(toCrmLead(lead, sourceOf(requestHeaders.get('referer')))),
       signal: AbortSignal.timeout(CRM_TIMEOUT_MS),
     })
 

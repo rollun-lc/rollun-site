@@ -50,6 +50,11 @@ export type ContactField = {
   full?: boolean
   /** Optional placeholder hint (the FBA Prep quote form's message field). */
   placeholder?: string
+  /**
+   * Longest accepted value. Mirrors the column size of `partner_leads` in the CRM
+   * (strict mode refuses a longer value there), checked on both client and server.
+   */
+  maxLength: number
 }
 
 /** An `<option>` in the fixed Question Topic select. */
@@ -81,7 +86,24 @@ export type ContactFormContent = {
     topic: string
     /** Delivery failure (non-2xx / network / missing env) — form-level alert. */
     submit: string
+    /** Value longer than the field's `maxLength`; `{max}` is replaced by the limit. */
+    tooLong: string
+    /** The Cloudflare Turnstile check was not passed or has expired. */
+    verification: string
+    /** Too many submissions from one address in a short time. */
+    rateLimited: string
   }
+}
+
+/**
+ * Anti-bot data the island sends next to the form values (Trello iO6qV4k3). Not a
+ * part of the lead: the Server Action checks it and never forwards it to the CRM.
+ */
+export type ContactFormMeta = {
+  /** `Date.now()` when the form was shown; a submit within 3 s is a bot. */
+  startedAt: number
+  /** Cloudflare Turnstile token ("" when the widget is not configured). */
+  turnstileToken: string
 }
 
 /**
@@ -104,12 +126,12 @@ export const contactFormContent: ContactFormContent = {
   submitLabel: 'ASK A QUESTION',
   successLabel: 'THANK YOU ✓',
   fields: [
-    { label: 'Your Name', name: 'name', id: 'cf-name', control: 'input', type: 'text', autoComplete: 'name', required: true },
-    { label: 'Your Email', name: 'email', id: 'cf-email', control: 'input', type: 'email', autoComplete: 'email', required: true },
-    { label: 'Phone Number', name: 'phone', id: 'cf-phone', control: 'input', type: 'tel', autoComplete: 'tel', required: false },
-    { label: 'Company', name: 'company', id: 'cf-company', control: 'input', type: 'text', autoComplete: 'organization', required: false },
-    { label: 'Question Topic', name: 'topic', id: 'cf-topic', control: 'select', required: true, full: true },
-    { label: 'Your Message', name: 'message', id: 'cf-message', control: 'textarea', required: true, full: true },
+    { label: 'Your Name', name: 'name', id: 'cf-name', control: 'input', type: 'text', autoComplete: 'name', required: true, maxLength: 255 },
+    { label: 'Your Email', name: 'email', id: 'cf-email', control: 'input', type: 'email', autoComplete: 'email', required: true, maxLength: 255 },
+    { label: 'Phone Number', name: 'phone', id: 'cf-phone', control: 'input', type: 'tel', autoComplete: 'tel', required: false, maxLength: 50 },
+    { label: 'Company', name: 'company', id: 'cf-company', control: 'input', type: 'text', autoComplete: 'organization', required: false, maxLength: 255 },
+    { label: 'Question Topic', name: 'topic', id: 'cf-topic', control: 'select', required: true, full: true, maxLength: 100 },
+    { label: 'Your Message', name: 'message', id: 'cf-message', control: 'textarea', required: true, full: true, maxLength: 5000 },
   ],
   topics: [
     { label: 'Select a topic', value: '', disabled: true },
@@ -130,5 +152,8 @@ export const contactFormContent: ContactFormContent = {
     email: 'Enter a valid email address',
     topic: 'Please select a topic',
     submit: 'Something went wrong. Please try again.',
+    tooLong: 'Too long: up to {max} characters',
+    verification: 'Please confirm you are not a robot and try again.',
+    rateLimited: 'Too many messages from your network. Please try again in a few minutes.',
   },
 }

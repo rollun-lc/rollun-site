@@ -52,6 +52,8 @@ services:
         # DATABASE_URI is only validated (not connected) at build time.
         PAYLOAD_SECRET: ${PAYLOAD_SECRET:?set PAYLOAD_SECRET in .env (openssl rand -hex 32)}
         DATABASE_URI: postgres://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/rollun
+        # Public Turnstile site key, inlined at build time. Blank → no widget.
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -64,7 +66,11 @@ services:
       HOSTNAME: 0.0.0.0
       DATABASE_URI: postgres://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/rollun
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?set PAYLOAD_SECRET in .env (openssl rand -hex 32)}
-      CRM_API_URL: ${CRM_API_URL:-https://crm.example.com/api}
+      CRM_API_URL: ${CRM_API_URL:-https://rollun.net/api/datastore/PartnerLeadsDataStore}
+      # rollun.net service user (login:password) that may only POST leads. Blank → no send.
+      CRM_API_AUTH: ${CRM_API_AUTH:-}
+      # Cloudflare Turnstile secret for the server-side check. Blank → check skipped.
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       REVALIDATION_SECRET: ${REVALIDATION_SECRET:?set REVALIDATION_SECRET in .env}
       # QuickBooks Online OAuth (token-minting flow). Blank by default locally.
       QUICKBOOKS_CLIENT_ID: ${QUICKBOOKS_CLIENT_ID:-}

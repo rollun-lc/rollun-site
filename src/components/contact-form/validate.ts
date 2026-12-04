@@ -47,5 +47,23 @@ export function validateContactForm(
     errors.email = errorMessages.email
   }
 
+  // Length limits (iO6qV4k3) — the CRM columns refuse a longer value, so stop it
+  // here with a clear message instead of a delivery error.
+  for (const field of fields) {
+    if (errors[field.name]) continue
+    if ((values[field.name] ?? '').trim().length > field.maxLength) {
+      errors[field.name] = errorMessages.tooLong.replace('{max}', String(field.maxLength))
+    }
+  }
+
+  // Topic must be one of the offered options — a POST crafted outside the form
+  // must not put an arbitrary string into the CRM. Skipped for a form without a
+  // topic select (the FBA quote form presets its topic and has no options).
+  const topic = (values.topic ?? '').trim()
+  if (!errors.topic && topic && content.topics.length > 0) {
+    const allowed = content.topics.some((option) => !option.disabled && option.value === topic)
+    if (!allowed) errors.topic = errorMessages.topic
+  }
+
   return errors
 }

@@ -25,6 +25,10 @@ ARG PAYLOAD_SECRET
 ARG DATABASE_URI
 ENV PAYLOAD_SECRET=${PAYLOAD_SECRET}
 ENV DATABASE_URI=${DATABASE_URI}
+# Public Turnstile site key: NEXT_PUBLIC_* is inlined into the browser bundle at
+# build time, so it must be present here, not only at run time (iO6qV4k3).
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
 RUN npm run build
 
 # 2b. Migrator: reuse the full builder (deps + source + TS loader + payload CLI)
